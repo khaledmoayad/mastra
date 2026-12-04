@@ -1131,7 +1131,7 @@ export async function pushExistingRepositoryHead(
   sandbox: ExecutableSandbox,
   workdir: string,
   { branch, expectedHead, access }: { branch: string; expectedHead: string; access: RepositoryAccess },
-): Promise<string> {
+): Promise<{ commit: string; upToDate: boolean }> {
   if (!isValidGitRef(branch) || !/^[0-9a-f]{40}$/.test(expectedHead)) {
     throw new MaterializeError('Refusing to push: invalid pull request head.', 'push-failed');
   }
@@ -1164,7 +1164,9 @@ export async function pushExistingRepositoryHead(
   const result = await git(
     [
       'push',
+      '--porcelain',
       '--no-follow-tags',
+      '--no-recurse-submodules',
       `--force-with-lease=${ref}:${expectedHead}`,
       '--',
       access.cloneUrl,
@@ -1172,8 +1174,14 @@ export async function pushExistingRepositoryHead(
     ],
     { env },
   );
-  if (result.exitCode !== 0) throw classifyGitFailure(result, 'push-failed');
-  return commit;
+  const status = result.stdout.split('\n').find(line => line.split('\t')[1]?.endsWith(`:${ref}`));
+  if (result.exitCode !== 0) {
+    if (status?.startsWith('!\t') && status.endsWith('(stale info)')) {
+      throw new MaterializeError('The pull request branch changed or was deleted (stale info).', 'push-failed');
+    }
+    throw classifyGitFailure(result, 'push-failed');
+  }
+  return { commit, upToDate: status?.startsWith('=\t') ?? false };
 }
 
 /**
