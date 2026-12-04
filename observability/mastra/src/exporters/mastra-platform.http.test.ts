@@ -777,6 +777,35 @@ describe('Platform uploads over HTTP', () => {
     receiver.release();
   });
 
+  it('does not re-send a span batch the collector refuses as too large', async () => {
+    const receiver = await collector(false, res => res.writeHead(413, { 'X-Reason': 'too large' }).end());
+    const instance = exporter(receiver.endpoint, {
+      maxBatchSize: 1,
+      maxRetries: 3,
+      byteBatching: { maxBatchBytes: 10_000, maxConcurrentUploads: 1, uploadTimeoutMs: 2000 },
+    });
+    await instance.onTracingEvent({
+      type: 'span_ended',
+      exportedSpan: {
+        id: 'span-1',
+        traceId: 'trace-1',
+        name: 'model',
+        type: 'model_step',
+        startTime: new Date(),
+        endTime: new Date(),
+        isEvent: false,
+        isRootSpan: true,
+        attributes: {},
+        input: 'prompt',
+        output: 'answer',
+      },
+    } as TracingEvent);
+    await instance.flush();
+    // A 413 cannot be fixed by sending the identical batch again; retrying it
+    // only multiplies egress on the batches that already failed.
+    expect(receiver.bodies.map(body => body.path)).toEqual(['/ai/spans/publish']);
+  });
+
   it('retries the same bounded body while retaining one upload slot and its byte budget', async () => {
     let attempts = 0;
     const receiver = await collector(false, res => res.writeHead(++attempts === 1 ? 503 : 204).end());

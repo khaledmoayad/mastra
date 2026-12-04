@@ -100,30 +100,13 @@
               "environment": "test"
             },
             "input": {
-              "messages": [
-                {
-                  "id": "<id-1>",
-                  "role": "user",
-                  "createdAt": "<date>",
-                  "content": {
-                    "format": 2,
-                    "parts": [
-                      {
-                        "type": "text",
-                        "text": "  Hello! How are you?  ",
-                        "createdAt": "<date>"
-                      }
-                    ],
-                    "content": "  Hello! How are you?  "
-                  }
-                }
-              ],
-              "systemMessages": [
-                {
-                  "role": "system",
-                  "content": "You are a helpful assistant"
-                }
-              ],
+              "messageSummary": {
+                "count": 1,
+                "roles": ["user"],
+                "latest": "Hello! How are you?",
+                "systemCount": 1,
+                "latestSystem": "You are a helpful assistant"
+              },
               "retryCount": 0
             },
             "output": {}
@@ -801,29 +784,11 @@
               "environment": "test"
             },
             "input": {
-              "messages": [
-                {
-                  "id": "<id-2>",
-                  "role": "assistant",
-                  "content": {
-                    "format": 2,
-                    "parts": [
-                      {
-                        "type": "text",
-                        "text": "Mock V2 stream response",
-                        "createdAt": "<date>"
-                      }
-                    ],
-                    "content": "Mock V2 stream response",
-                    "metadata": {
-                      "modelId": "mock-model-id",
-                      "provider": "mock-provider",
-                      "traceId": "<trace-1>"
-                    }
-                  },
-                  "createdAt": "<date>"
-                }
-              ],
+              "messageSummary": {
+                "count": 1,
+                "roles": ["assistant"],
+                "latest": "Mock V2 stream response"
+              },
               "result": {
                 "text": "Mock V2 stream response",
                 "finishReason": "stop",

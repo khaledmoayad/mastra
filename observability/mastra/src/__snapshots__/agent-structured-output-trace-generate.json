@@ -579,54 +579,13 @@
               "environment": "test"
             },
             "input": {
-              "messages": [
-                {
-                  "id": "<id-1>",
-                  "role": "user",
-                  "createdAt": "<date>",
-                  "content": {
-                    "format": 2,
-                    "parts": [
-                      {
-                        "type": "text",
-                        "text": "Return a list of items separated by commas",
-                        "createdAt": "<date>"
-                      }
-                    ],
-                    "content": "Return a list of items separated by commas"
-                  }
-                },
-                {
-                  "id": "<id-2>",
-                  "role": "assistant",
-                  "content": {
-                    "format": 2,
-                    "parts": [
-                      {
-                        "type": "text",
-                        "text": "Mock V2 generate response",
-                        "createdAt": "<date>"
-                      }
-                    ],
-                    "content": "Mock V2 generate response",
-                    "metadata": {
-                      "modelId": "mock-model-id",
-                      "provider": "mock-provider",
-                      "traceId": "<trace-1>",
-                      "structuredOutput": {
-                        "items": "test structured output"
-                      }
-                    }
-                  },
-                  "createdAt": "<date>"
-                }
-              ],
-              "systemMessages": [
-                {
-                  "role": "system",
-                  "content": "Return a simple response"
-                }
-              ],
+              "messageSummary": {
+                "count": 2,
+                "roles": ["user", "assistant"],
+                "latest": "Mock V2 generate response",
+                "systemCount": 1,
+                "latestSystem": "Return a simple response"
+              },
               "stepNumber": 0,
               "finishReason": "stop",
               "text": "Mock V2 generate response"

@@ -266,6 +266,30 @@ describe('span previews', () => {
     ).toBe('No recorded changes');
   });
 
+  it('previews a processor span summary from its latest message, then its count', () => {
+    expect(
+      buildSpanPreviews(
+        span({
+          attributes: { processorPhase: 'inputStep' },
+          input: { messageSummary: { count: 3, roles: ['user', 'assistant'], latest: 'Ship it' } },
+        }),
+      ).inputPreview,
+    ).toBe('Ship it');
+    expect(
+      buildSpanPreviews(
+        span({
+          attributes: { processorPhase: 'inputStep' },
+          input: { messageSummary: { count: 3, roles: ['user', 'assistant'] } },
+        }),
+      ).inputPreview,
+    ).toBe('3 messages (user, assistant)');
+    expect(
+      buildSpanPreviews(
+        span({ attributes: { processorPhase: 'outputResult' }, input: { messageSummary: { count: 0, roles: [] } } }),
+      ).inputPreview,
+    ).toBe('0 messages');
+  });
+
   it.each([
     [SpanType.CLASSIFIER_EVALUATION, { answers: { valid: false } }, '{"valid":false}'],
     [SpanType.SCORER_RUN, { score: 0, reason: 'No match' }, 'Score: 0 — No match'],

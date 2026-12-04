@@ -690,6 +690,71 @@ describe('Processor Tracing Tests', () => {
   });
 
   // ==========================================================================
+  // Processor Span Payload Tests
+  // ==========================================================================
+
+  describe('Processor span payloads', () => {
+    /**
+     * The bug this guards: every processor span carried the whole conversation,
+     * so a run with many processors uploaded the same fifty messages dozens of
+     * times. Processor spans now record a bounded summary; the conversation
+     * stays once on the step span they hang under.
+     */
+    it('summarizes the conversation instead of repeating it on every processor span', async () => {
+      const bigTurn = `Review this payload: ${'x'.repeat(40_000)}`;
+      const processors = Array.from({ length: 6 }, (_, index) => new FullProcessor(`full-${index}`));
+      const agent = new Agent({
+        id: 'payload-agent',
+        name: 'Payload Agent',
+        instructions: 'Test',
+        model: createMockModel(),
+        errorProcessorDefaults: false,
+        inputProcessors: processors,
+        outputProcessors: processors,
+      });
+
+      const mastra = new Mastra({ ...getBaseMastraConfig(testExporter), agents: { agent } });
+      await mastra.getAgent('agent').generate(bigTurn);
+      await observability.flush();
+
+      const processorSpans = processorPhaseSpans(testExporter);
+      expect(processorSpans.length).toBeGreaterThanOrEqual(processors.length * 4);
+
+      let processorInputBytes = 0;
+      for (const span of processorSpans) {
+        const input = span.input as Record<string, unknown> | undefined;
+        expect(input).toBeDefined();
+        expect(input).not.toHaveProperty('messages');
+        expect(input).not.toHaveProperty('systemMessages');
+
+        const summary = input!.messageSummary as { count?: number; latest?: string } | undefined;
+        expect(summary?.count).toBeGreaterThanOrEqual(1);
+        expect(summary?.latest?.length ?? 0).toBeLessThanOrEqual(201);
+
+        // Roughly constant per span, independent of the 40 KB turn.
+        const bytes = JSON.stringify(input).length;
+        expect(bytes).toBeLessThan(2_000);
+        processorInputBytes += bytes;
+      }
+
+      // Input-phase spans still show the newest user turn from the summary.
+      const inputSpan = processorSpans.find(span => span.entityType === EntityType.INPUT_PROCESSOR);
+      expect(
+        (inputSpan?.input as { messageSummary?: { latest?: string } } | undefined)?.messageSummary?.latest,
+      ).toContain('Review this payload');
+
+      // The conversation itself is still in the trace, once, on the agent span.
+      const conversationBytes = JSON.stringify(testExporter.getAgentSpans()[0]?.input ?? {}).length;
+      expect(conversationBytes).toBeGreaterThan(40_000);
+      // Before the summary, each of these spans carried that whole payload again.
+      expect(processorInputBytes).toBeLessThan(conversationBytes);
+      expect(processorInputBytes).toBeLessThan((processorSpans.length * conversationBytes) / 20);
+
+      await testExporter.finalExpectations();
+    });
+  });
+
+  // ==========================================================================
   // Multiple Processors Tests
   // ==========================================================================
 

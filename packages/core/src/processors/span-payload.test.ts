@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   summarizeActiveToolsForSpan,
+  summarizeProcessorMessagesForSpan,
   summarizeProcessorModelForSpan,
   summarizeProcessorResultForSpan,
   summarizeProcessorToolsForSpan,
@@ -128,5 +129,80 @@ describe('processor span summaries', () => {
       toolCalls: [{ toolName: 'weather' }],
       stepCount: 2,
     });
+  });
+});
+
+describe('processor message summaries', () => {
+  const message = (role: string, text: string) => ({
+    id: `${role}-${text.slice(0, 8)}`,
+    role,
+    createdAt: new Date(),
+    content: { format: 2, parts: [{ type: 'text', text }] },
+  });
+
+  it('describes a conversation without carrying its contents', () => {
+    const messages = Array.from({ length: 40 }, (_, index) =>
+      message(index % 2 === 0 ? 'user' : 'assistant', `message ${index} `.padEnd(500, 'x')),
+    );
+
+    const summary = summarizeProcessorMessagesForSpan(messages);
+
+    expect(summary).toMatchObject({ count: 40, roles: ['user', 'assistant'] });
+    expect(summary?.latest).toHaveLength(201);
+    // One bounded preview, not forty messages: this is what keeps hundreds of
+    // processor spans from repeating the conversation.
+    expect(JSON.stringify(summary).length).toBeLessThan(600);
+    expect(JSON.stringify(messages).length).toBeGreaterThan(15_000);
+  });
+
+  it('previews the newest non-system message and names non-text parts', () => {
+    const summary = summarizeProcessorMessagesForSpan([
+      message('user', 'old question'),
+      message('assistant', 'old answer'),
+      {
+        id: 'tool',
+        role: 'tool',
+        content: {
+          format: 2,
+          parts: [
+            { type: 'text', text: 'tool output' },
+            { type: 'tool-invocation', toolInvocation: { toolName: 'search' } },
+            { type: 'image' },
+          ],
+        },
+      },
+      { id: 'system', role: 'system', content: { format: 2, parts: [{ type: 'text', text: 'hidden' }] } },
+    ]);
+
+    expect(summary?.latest).toBe('tool output [tool-call: search] [image]');
+  });
+
+  it('summarizes system messages separately when the phase records them', () => {
+    const summary = summarizeProcessorMessagesForSpan(
+      [message('user', 'hello')],
+      [
+        { __isCreatedSignal: true, type: 'user', contents: [{ type: 'text', text: 'skill catalog' }] },
+        { __isCreatedSignal: true, type: 'user', contents: [{ type: 'text', text: 'workspace instructions' }] },
+      ],
+    );
+
+    expect(summary).toMatchObject({
+      count: 1,
+      roles: ['user'],
+      latest: 'hello',
+      systemCount: 2,
+      latestSystem: 'workspace instructions',
+    });
+  });
+
+  it('returns undefined when a phase records no message list', () => {
+    expect(summarizeProcessorMessagesForSpan(undefined)).toBeUndefined();
+    expect(summarizeProcessorMessagesForSpan({ not: 'a list' })).toBeUndefined();
+  });
+
+  it('caps the role list for conversations with many roles', () => {
+    const messages = Array.from({ length: 12 }, (_, index) => message(`role-${index}`, 'text'));
+
+    expect(summarizeProcessorMessagesForSpan(messages)?.roles).toHaveLength(8);
   });
 });

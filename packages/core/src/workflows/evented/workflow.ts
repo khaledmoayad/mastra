@@ -52,6 +52,7 @@ import {
 } from '../../processors/span-declaration';
 import {
   summarizeActiveToolsForSpan,
+  summarizeProcessorMessagesForSpan,
   summarizeProcessorModelForSpan,
   summarizeProcessorResultForSpan,
   summarizeProcessorToolsForSpan,
@@ -888,8 +889,7 @@ function createStepFromProcessor<TProcessorId extends string>(
         switch (phase) {
           case 'input':
             return {
-              messages: (messages as MastraDBMessage[]) ?? [],
-              ...(systemMessages ? { systemMessages } : {}),
+              messageSummary: summarizeProcessorMessagesForSpan(messages, systemMessages),
               ...(retryCount !== undefined ? { retryCount } : {}),
             };
           case 'inputStep': {
@@ -899,8 +899,7 @@ function createStepFromProcessor<TProcessorId extends string>(
             const summarizedActiveTools = summarizeActiveToolsForSpan(activeTools, tools);
 
             return {
-              messages: (messages as MastraDBMessage[]) ?? [],
-              ...(systemMessages ? { systemMessages } : {}),
+              messageSummary: summarizeProcessorMessagesForSpan(messages, systemMessages),
               ...(stepNumber !== undefined ? { stepNumber } : {}),
               ...(currentMessageId ? { messageId: currentMessageId } : {}),
               ...(retryCount !== undefined ? { retryCount } : {}),
@@ -914,15 +913,14 @@ function createStepFromProcessor<TProcessorId extends string>(
             const summarizedResult = summarizeProcessorResultForSpan(outputResult ?? defaultOutputResult);
 
             return {
-              messages: (messages as MastraDBMessage[]) ?? [],
+              messageSummary: summarizeProcessorMessagesForSpan(messages),
               ...(summarizedResult ? { result: summarizedResult } : {}),
               ...(retryCount !== undefined ? { retryCount } : {}),
             };
           }
           case 'outputStep':
             return {
-              messages: (messages as MastraDBMessage[]) ?? [],
-              ...(systemMessages ? { systemMessages } : {}),
+              messageSummary: summarizeProcessorMessagesForSpan(messages, systemMessages),
               ...(stepNumber !== undefined ? { stepNumber } : {}),
               ...(finishReason !== undefined ? { finishReason } : {}),
               ...(text !== undefined ? { text } : {}),

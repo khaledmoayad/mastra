@@ -304,6 +304,13 @@ describe('buildPreview', () => {
     expect(buildPreview(input.messages)).toBe('second question');
   });
 
+  it('previews a processor message summary from its latest text, then its count', () => {
+    expect(buildPreview({ messageSummary: { count: 4, roles: ['user', 'assistant'], latest: 'ship it' } })).toBe(
+      'ship it',
+    );
+    expect(buildPreview({ messageSummary: { count: 4, roles: ['user'], systemCount: 2 } })).toBe('4 messages');
+  });
+
   it('falls back to the last non-system message when no user message has text', () => {
     expect(
       buildPreview([
